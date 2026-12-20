@@ -1,0 +1,17 @@
+tier,node,edge,pre_cut_util,flow_below_30pct,flow_below_0.05,pre_cut_stock,stock_below_50pct,stock_below_10pct
+Hub,Nashville,SanFrancisco->Nashville,0.23267951303598838,7.0,7.0,113002.5,,
+Hub,Nashville,StLouis->Nashville,0.9944430547101157,6.0,9.0,113002.5,,
+Hub,Nashville,Orlando->Nashville,0.766480914792236,6.0,7.0,113002.5,,
+Tier-2,Atlanta,Nashville->Atlanta,0.6202446118529352,5.0,6.0,106456.92857142857,7.0,21.0
+Tier-3,Chicago,Atlanta->Chicago,0.98212496236879,10.0,28.0,75159.21428571429,46.0,
+Tier-3,Charlotte,Atlanta->Charlotte,0.9170939092125211,17.0,27.0,75408.71428571429,33.0,59.0
+Tier-3,Memphis,Atlanta->Memphis,0.5622548321071935,2.0,23.0,77457.21428571429,61.0,
+Tier-4,Columbus,Chicago->Columbus,0.8357289476054055,28.0,30.0,69740.5,45.0,
+Tier-4,Richmond,Charlotte->Richmond,0.9431795791095617,47.0,57.0,58569.857142857145,41.0,
+Tier-5,Philadelphia,Columbus->Philadelphia,0.5069811830715257,,,55003.642857142855,55.0,
+Tier-5,Philadelphia,Richmond->Philadelphia,0.9355108838300316,51.0,,55003.642857142855,55.0,
+Tier-5,Baltimore,Richmond->Baltimore,0.0,0.0,0.0,71781.71428571429,61.0,
+Tier-5,Baltimore,Columbus->Baltimore,0.3279885026265164,30.0,30.0,71781.71428571429,61.0,
+Tier-5,Baltimore,Memphis->Baltimore,0.9085229534693822,27.0,,71781.71428571429,61.0,
+Destination,NewYork,Philadelphia->NewYork,0.9999307442684563,,,60107.857142857145,64.0,
+Destination,NewYork,Baltimore->NewYork,0.6516753848718136,39.0,,60107.857142857145,64.0,

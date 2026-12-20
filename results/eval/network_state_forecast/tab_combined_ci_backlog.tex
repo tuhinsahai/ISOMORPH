@@ -1,0 +1,38 @@
+\begin{table}[t]
+\centering\footnotesize
+\caption{Univariate MASE on \textbf{backlog}, mean $\pm$ 95\% Student-$t$ CI over the $n{=}29$-rollout cohort. 5 rollouts are excluded from this target's CI because MASE is undefined when the series is constant (under-loaded scenarios yield zero backlog / unit fill rate), giving effective $n{=}24$. \emph{In-domain trained} baselines (ARIMA, ETS, PatchTST) are fit per-rollout; foundation models (Chronos, Moirai, TimesFM) run \emph{zero-shot}. Agg. is the per-rollout geometric mean across horizons, reported as mean $\pm$ 95\% Student-$t$ CI over rollouts.}
+\label{tab:combined-ci-backlog}
+\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}l ccccc@{}}
+\toprule
+Model & $h{=}1$ & $h{=}7$ & $h{=}14$ & $h{=}30$ & Agg. \\
+\midrule
+\multicolumn{6}{@{}l}{\textbf{MASE} ($m{=}1$)} \\
+ARIMA & 3.388\,$\pm$\,1.780 & 5.1e+02 & 8.4e+06 & 4.9e+17 & 4.2e+06 \\
+ETS & 2.531\,$\pm$\,0.987 & 4.873\,$\pm$\,2.280 & 7.309\,$\pm$\,3.375 & 12.848\,$\pm$\,6.732 & 5.570\,$\pm$\,2.535 \\
+PatchTST & 5.622\,$\pm$\,1.630 & 7.209\,$\pm$\,2.430 & 8.443\,$\pm$\,2.888 & 10.218\,$\pm$\,4.168 & 7.380\,$\pm$\,2.248 \\
+Chronos & 2.109\,$\pm$\,1.164 & 3.876\,$\pm$\,2.343 & 4.860\,$\pm$\,2.616 & 6.361\,$\pm$\,3.946 & 3.690\,$\pm$\,2.042 \\
+Moirai & 1.570\,$\pm$\,0.910 & 3.431\,$\pm$\,2.174 & 4.566\,$\pm$\,2.467 & 6.427\,$\pm$\,3.988 & 3.242\,$\pm$\,1.873 \\
+TimesFM & 5.157\,$\pm$\,2.579 & 6.236\,$\pm$\,3.229 & 8.038\,$\pm$\,4.165 & 11.914\,$\pm$\,6.788 & 7.152\,$\pm$\,3.740 \\
+\emph{SN($m{=}1$) MAE} & 58.81 & 57.82 & 58.46 & 60.37 & 58.87 \\
+\midrule
+\multicolumn{6}{@{}l}{\textbf{MASE} ($m{=}7$)} \\
+ARIMA & 2.760\,$\pm$\,1.591 & 4.2e+02 & 7.1e+06 & 4.2e+17 & 3.5e+06 \\
+ETS & 1.853\,$\pm$\,0.807 & 3.459\,$\pm$\,1.891 & 4.985\,$\pm$\,2.638 & 8.532\,$\pm$\,5.263 & 3.839\,$\pm$\,1.983 \\
+PatchTST & 3.455\,$\pm$\,1.003 & 4.634\,$\pm$\,1.719 & 5.321\,$\pm$\,1.986 & 6.435\,$\pm$\,3.309 & 4.552\,$\pm$\,1.415 \\
+Chronos & 1.047\,$\pm$\,0.616 & 2.333\,$\pm$\,1.795 & 2.901\,$\pm$\,1.922 & 3.890\,$\pm$\,3.315 & 2.032\,$\pm$\,1.379 \\
+Moirai & 0.958\,$\pm$\,0.636 & 2.268\,$\pm$\,1.806 & 2.882\,$\pm$\,1.930 & 3.935\,$\pm$\,3.327 & 1.948\,$\pm$\,1.398 \\
+TimesFM & 4.081\,$\pm$\,1.987 & 4.740\,$\pm$\,2.444 & 5.859\,$\pm$\,3.030 & 8.342\,$\pm$\,5.105 & 5.225\,$\pm$\,2.698 \\
+\emph{SN($m{=}7$) MAE} & 261.4 & 260.3 & 258.8 & 265.3 & 261.4 \\
+\midrule
+\multicolumn{6}{@{}l}{\textbf{MASE} ($m{=}30$)} \\
+ARIMA & 2.664\,$\pm$\,1.521 & 4e+02 & 6.8e+06 & 4e+17 & 3.3e+06 \\
+ETS & 1.801\,$\pm$\,0.776 & 3.308\,$\pm$\,1.803 & 4.744\,$\pm$\,2.570 & 7.964\,$\pm$\,5.045 & 3.654\,$\pm$\,1.906 \\
+PatchTST & 3.372\,$\pm$\,1.044 & 4.487\,$\pm$\,1.660 & 5.154\,$\pm$\,1.955 & 6.202\,$\pm$\,3.179 & 4.410\,$\pm$\,1.400 \\
+Chronos & 0.897\,$\pm$\,0.573 & 2.134\,$\pm$\,1.714 & 2.686\,$\pm$\,1.852 & 3.553\,$\pm$\,3.181 & 1.819\,$\pm$\,1.315 \\
+Moirai & 0.862\,$\pm$\,0.600 & 2.114\,$\pm$\,1.728 & 2.698\,$\pm$\,1.863 & 3.593\,$\pm$\,3.191 & 1.778\,$\pm$\,1.337 \\
+TimesFM & 4.422\,$\pm$\,1.974 & 4.924\,$\pm$\,2.347 & 5.993\,$\pm$\,2.940 & 8.343\,$\pm$\,4.895 & 5.428\,$\pm$\,2.603 \\
+\emph{SN($m{=}30$) MAE} & 581.1 & 564.7 & 553.1 & 565.8 & 566.2 \\
+\bottomrule
+\end{tabular}
+\end{table}

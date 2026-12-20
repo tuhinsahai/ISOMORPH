@@ -1,23 +1,5 @@
+"""ISOMORPH supply-chain simulator, daily steps, C=200 items.
 """
-Supply Chain Simulation — Day-level, 7300-step.
-200-item.
-
-1 step = 1 day | 365 steps = 1 year | 7300 steps = 20 years
-
-logic:
-  - (s,S) inventory policy at warehouses
-  - Dijkstra routing (weight = travel_time / daily_capacity)
-  - Greedy first-fit bin packing
-  - Proactive shipping via pipeline_multiplier
-  - Streaming CSV for large runs
-
-
-Multi-echelon changes:
-  - Only source nodes (SF, StLouis, Orlando) retain magic replenishment
-  - Intermediate nodes pull inventory from upstream via network edges
-  - Per-tier (s,S) parameters calibrated to demand flow
-"""
-
 from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Tuple, Optional, Any, Callable
@@ -47,10 +29,6 @@ try:
 except ImportError:
     HAS_FOLIUM = False
 
-
-# ============================================================================
-# Data Structures
-# ============================================================================
 
 @dataclass
 class Item:
@@ -138,10 +116,6 @@ class Node:
                 self.outstanding_orders[item_id] = (day + lt_days, qty)
 
 
-# ============================================================================
-# Network + Dijkstra
-# ============================================================================
-
 class Network:
     def __init__(self) -> None:
         self.nodes: Dict[str, Node] = {}
@@ -210,10 +184,6 @@ class Network:
                 self.paths_to_dest[nid] = (d, pn, pe)
 
 
-# ============================================================================
-# Greedy First-Fit Bin Packing
-# ============================================================================
-
 def allocate_units_along_path_greedy(
     item: Item,
     max_units: int,
@@ -247,10 +217,6 @@ def allocate_units_along_path_greedy(
     return placed
 
 
-# ============================================================================
-# Simulation Engine
-# ============================================================================
-
 class SupplyChainSimulation:
 
     def __init__(
@@ -280,7 +246,6 @@ class SupplyChainSimulation:
         self.packing = packing
         self.pipeline_multiplier = pipeline_multiplier
 
-        # EMA warm-start at approximate per-day mean demand
         self.demand_ema: Dict[str, float] = {iid: 165.0 for iid in items}
         self.ema_alpha = 0.05
         self.item_intransit: Dict[str, int] = {iid: 0 for iid in items}
@@ -307,7 +272,6 @@ class SupplyChainSimulation:
              if nid != destination_id and math.isfinite(d)],
             key=lambda x: x[1])
 
-        # precompute supplier relationships for intermediate nodes
         self.node_suppliers: Dict[
             str,
             List[Tuple[str, float, List[str], List[Tuple[str, str]]]]
@@ -328,7 +292,6 @@ class SupplyChainSimulation:
             suppliers.sort(key=lambda x: x[1])
             self.node_suppliers[nid] = suppliers
 
-        # intermediate nodes ordered upstream-first for replenishment
         self.replenish_order: List[str] = [
             nid for nid, _ in reversed(self.sorted_warehouses)
             if nid in self.node_suppliers]
@@ -344,8 +307,6 @@ class SupplyChainSimulation:
         return sum(self.network.edges[e].travel_time_days for e in pe)
 
     def _replenish_warehouses(self, day: int) -> None:
-        """Inter-warehouse replenishment: intermediate nodes pull
-        from upstream suppliers using (s,S) trigger + edge capacity."""
         net = self.network
 
         if self.round_robin_items and self.item_order:
@@ -406,11 +367,9 @@ class SupplyChainSimulation:
         net = self.network
         dest = net.nodes[self.destination_id]
 
-        # 1) Receive (s,S) replenishment at warehouses
         for node in net.nodes.values():
             node.receive_orders_today(day)
 
-        # 2) Arrivals at destination
         arrivals = self.dest_in_transit.pop(day, {})
         for iid, qty in arrivals.items():
             self.item_intransit[iid] = max(
@@ -423,10 +382,8 @@ class SupplyChainSimulation:
             if qty > 0:
                 dest.inventory[iid] = dest.inventory.get(iid, 0) + qty
 
-        # 3) Reset edge containers
         net.reset_daily_edges(1.0)
 
-        # 4) Demand at destination
         td = self.demand_fn(day)
         for iid in self.items:
             dq = int(td.get(iid, 0))
@@ -458,7 +415,6 @@ class SupplyChainSimulation:
                     "dest_backlog_end_before_ship":
                         dest.backlog.get(iid, 0)})
 
-        # 5) Ship
         if self.round_robin_items and self.item_order:
             k = day % len(self.item_order)
             ids_today = self.item_order[k:] + self.item_order[:k]
@@ -527,14 +483,11 @@ class SupplyChainSimulation:
                         "edge_times": [net.edges[e].travel_time_days
                                        for e in pe]})
 
-        # 5b) Inter-warehouse replenishment
         self._replenish_warehouses(day)
 
-        # 6) (s,S) orders at source warehouses
         for node in net.nodes.values():
             node.maybe_place_orders(day, self.rng)
 
-        # 7) Snapshots
         did = self.destination_id
         itc: Dict[str, int] = {}
         for ad, im in self.dest_in_transit.items():
@@ -568,7 +521,6 @@ class SupplyChainSimulation:
                     "day": day, "node": did, "item": iid,
                     "in_transit": itc.get(iid, 0)})
 
-    # --- CSV streaming ---
     def _open_csv_files(self):
         os.makedirs(self.streaming_out_dir, exist_ok=True)
         hdrs = {
@@ -669,10 +621,6 @@ class SupplyChainSimulation:
         return dd, ds, svc, di, db, dt
 
 
-# ============================================================================
-# Build network from adjacency
-# ============================================================================
-
 def build_network_from_adjacency(nodes_meta, adjacency):
     n = len(nodes_meta)
     assert all(len(r) == n for r in adjacency)
@@ -703,24 +651,10 @@ def build_network_from_adjacency(nodes_meta, adjacency):
     return net
 
 
-# ============================================================================
-# Demand Generator  — day-level
-# ============================================================================
-
 def build_demand_fn(
     item_ids, n_steps, seed=42,
     base_lambda_range=(80, 250),
 ):
-    """
-
-    Structure:
-      - Yearly cycle   T=365 days  (moderate amplitude, two harmonics)
-      - Weekly cycle   T=7 days    (small texture)
-      - AR(1) drift                (dominant low-frequency, decade-scale)
-      - Per-item spikes            (sustained 1-6 months, clear amplitude)
-      - Global macro events        (rare, wide, correlated across items)
-      - Poisson sampling
-    """
     rng = np.random.default_rng(seed)
     n_items = len(item_ids)
 
@@ -733,7 +667,6 @@ def build_demand_fn(
 
     lam = np.zeros((n_steps, n_items), dtype=np.float64)
 
-    # Global macro events
     gs = np.zeros(n_steps)
     n_global = int(rng.integers(5, 12))
     for _ in range(n_global):
@@ -800,10 +733,6 @@ def build_demand_fn(
     return demand_fn, lam
 
 
-# ============================================================================
-# Build example simulation  (200-item variant)
-# ============================================================================
-
 def build_example_simulation_from_adjacency(
     seed=123,
     horizon_days=7300,
@@ -811,15 +740,8 @@ def build_example_simulation_from_adjacency(
     streaming_out_dir=None,
     packing="greedy",
 ):
-    """
-    Day-level supply chain: 1 step = 1 day, 7300 days = 20 years.
-    Multi-echelon design:
-      Sources: magic replenishment (factory)
-      Intermediate nodes: pull from upstream via network edges
-      Per-tier (s,S) calibrated to flow rate and upstream lead time
-    """
     random.seed(2025)
-    item_ids = [f"I{i:03d}" for i in range(1, 201)]              # 200 items
+    item_ids = [f"I{i:03d}" for i in range(1, 201)]
     items = {iid: Item(iid, round(random.uniform(1.0, 4.0), 2))
              for iid in item_ids}
 
@@ -930,7 +852,6 @@ def build_example_simulation_from_adjacency(
     def se(u, v, tt, cv, nc):
         adj[idx[u]][idx[v]] = (tt, cv, nc)
 
-    # Travel times in days; upstream capacity generous (not bottleneck)
     se("SanFrancisco", "Nashville",    4, 20000.0, 3)
     se("StLouis",      "Nashville",    2, 20000.0, 3)
     se("Orlando",      "Nashville",    2, 20000.0, 3)
@@ -945,7 +866,6 @@ def build_example_simulation_from_adjacency(
     se("Richmond",     "Baltimore",    3, 12000.0, 3)
     se("Columbus",     "Baltimore",    3, 12000.0, 3)
     se("Memphis",      "Baltimore",    2, 12000.0, 3)
-    # Last-mile: placeholder, overwritten dynamically below
     se("Philadelphia", "NewYork",      1,  4000.0, 3)
     se("Baltimore",    "NewYork",      2,  4000.0, 3)
 
@@ -996,10 +916,6 @@ def build_example_simulation_from_adjacency(
     return sim, net, items, demand_signals
 
 
-# ============================================================================
-# Folium helpers
-# ============================================================================
-
 def plot_network_folium(network, tiles="cartodbpositron", zoom_start=5):
     lats = [n.lat for n in network.nodes.values()]
     lons = [n.lon for n in network.nodes.values()]
@@ -1029,10 +945,6 @@ def export_map_with_animation(
     m.save(out_html)
     return out_html
 
-
-# ============================================================================
-# CLI
-# ============================================================================
 
 if __name__ == "__main__":
     import argparse
@@ -1069,7 +981,6 @@ if __name__ == "__main__":
 
     os.makedirs(args.out_dir, exist_ok=True)
 
-    # Save demand signals
     print("Saving demand signals...")
     np.save(os.path.join(args.out_dir, "demand_signals.npy"),
             dsig[:args.days])

@@ -16,13 +16,17 @@ huggingface_hub>=0.20
 # --- TSF backbone used by the model wrappers ---
 gluonts>=0.14
 
+# --- Classical baselines (eval/arima_run.py, eval/ets_run.py) and
+#     parquet I/O (simulator outputs, extract_target.py, data_utils.py,
+#     recompute_mase.py) ---
+statsmodels>=0.14
+pyarrow>=14.0
+
+
 # --- Foundation forecasters evaluated in the paper ---
 chronos-forecasting     # imported as `chronos`
 uni2ts                  # imported as `uni2ts`     (Moirai)
 timesfm                 # imported as `timesfm`
-# Lag-Llama is published on GitHub, not PyPI. Install with:
-#   pip install git+https://github.com/time-series-foundation-models/lag-llama
-# It is imported as `lag_llama` by eval/lagllama_runner.py.
 
 # --- Optional: only needed by simulator/Supplychaingeo_item*.py
 #     plot_network_folium() (interactive HTML map). Not required by any

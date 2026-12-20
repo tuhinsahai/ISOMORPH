@@ -1,0 +1,31 @@
+\begin{table}[h]
+\centering\footnotesize
+\caption{Weighted CRPS $\mathrm{wCRPS}=\sum_i \mathrm{CRPS}_i/\sum_i|y_i|$ of the forward-UQ ensemble ($K{=}20$ scenario rollouts), per target, model, and horizon; lower is better. Cells are aggregated over all (scenario, window, channel) triples at each horizon. The forward-UQ ensemble covers these three models.}
+\label{tab:uq-wcrps}
+\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}l cccc@{}}
+\toprule
+Model & $h{=}1$ & $h{=}7$ & $h{=}14$ & $h{=}30$ \\
+\midrule
+\multicolumn{5}{@{}l}{\textbf{demand}} \\
+Chronos & 0.047 & 0.060 & 0.079 & 0.118 \\
+Moirai & 0.048 & 0.061 & 0.079 & 0.110 \\
+TimesFM & 0.046 & 0.059 & 0.077 & 0.113 \\
+\midrule
+\multicolumn{5}{@{}l}{\textbf{backlog}} \\
+Chronos & 0.0020 & 0.0032 & 0.0044 & 0.0066 \\
+Moirai & 0.0008 & 0.0026 & 0.0047 & 0.0070 \\
+TimesFM & 0.0009 & 0.0021 & 0.0032 & 0.0055 \\
+\midrule
+\multicolumn{5}{@{}l}{\textbf{fill\_rate}} \\
+Chronos & 0.0093 & 0.019 & 0.022 & 0.025 \\
+Moirai & 0.0083 & 0.017 & 0.020 & 0.023 \\
+TimesFM & 0.0079 & 0.016 & 0.020 & 0.021 \\
+\midrule
+\multicolumn{5}{@{}l}{\textbf{edge\_util}} \\
+Chronos & 0.215 & 0.210 & 0.210 & 0.217 \\
+Moirai & 0.202 & 0.539 & 0.323 & 0.479 \\
+TimesFM & 0.204 & 0.199 & 0.198 & 0.202 \\
+\bottomrule
+\end{tabular}
+\end{table}

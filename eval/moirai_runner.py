@@ -1,12 +1,4 @@
-"""
-Moirai zero-shot rolling-origin inference.
-
-Wraps Salesforce moirai (uni2ts.model.moirai) to forecast our supply-chain
-demand release. Multivariate-native: a single forward predicts all C items.
-
-Designed to mirror chronos_runner.py's I/O contract so metrics.py can stay
-unchanged: produces y_pred of shape (n_windows, H, n_items) with point
-forecast = median over num_samples draws.
+"""Moirai zero-shot rolling-origin inference.
 """
 from __future__ import annotations
 
@@ -27,7 +19,6 @@ def load_moirai(model_id: str, prediction_length: int, context_length: int,
                 target_dim: int, num_samples: int = 100,
                 patch_size: int | str = 32, batch_size: int = 32,
                 device: str | None = None):
-    """Build a Moirai predictor from a pretrained checkpoint."""
     if device is None:
         device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"  loading {model_id}  on {device}  "
@@ -52,16 +43,9 @@ def load_moirai(model_id: str, prediction_length: int, context_length: int,
 def build_test_data(D: np.ndarray, item_ids: list[str],
                     val_end: int, H: int, stride: int,
                     max_windows: int | None = None):
-    """Build a GluonTS multivariate test dataset for rolling-origin eval.
-
-    The test region is [val_end, T). Window i has its forecast horizon at
-    [val_end + i*stride, val_end + i*stride + H), with full-history input
-    (the model itself trims to the last `context_length` steps).
-    """
     T, n_items = D.shape
     test_len = T - val_end
 
-    # Wide DataFrame: each column is one item; daily frequency.
     df = pd.DataFrame(
         D,
         columns=item_ids,
@@ -86,16 +70,20 @@ def build_test_data(D: np.ndarray, item_ids: list[str],
 
 
 def predict_rolling_origin(predictor, test_data, n_windows: int,
-                           H: int, n_items: int) -> np.ndarray:
-    """Returns y_pred of shape (n_windows, H, n_items); point=median samples."""
+                           H: int, n_items: int,
+                           return_samples: bool = False):
     y_pred = np.zeros((n_windows, H, n_items), dtype=np.float32)
+    y_samples = None
     t0 = time.time()
     forecasts = predictor.predict(test_data.input)
     for wi, fc in enumerate(forecasts):
-        # fc.samples shape: (num_samples, H, target_dim)
         samples = np.asarray(fc.samples, dtype=np.float32)
-        med = np.median(samples, axis=0)          # (H, target_dim)
+        med = np.median(samples, axis=0)
         y_pred[wi] = med
+        if return_samples:
+            if y_samples is None:
+                y_samples = np.zeros((n_windows,) + samples.shape, dtype=np.float32)
+            y_samples[wi] = samples
         if wi == 0 or (wi + 1) % 10 == 0 or wi + 1 == n_windows:
             elapsed = time.time() - t0
             rate = (wi + 1) / max(elapsed, 1e-9)
@@ -104,14 +92,14 @@ def predict_rolling_origin(predictor, test_data, n_windows: int,
                   f"elapsed={elapsed:6.1f}s  "
                   f"rate={rate:5.2f} win/s  "
                   f"eta={eta/60:5.1f}min", file=sys.stderr)
+    if return_samples:
+        return y_pred, y_samples
     return y_pred
 
 
 def collect_y_true(test_data, n_windows: int, H: int,
                    n_items: int) -> np.ndarray:
-    """Extract ground truth labels: shape (n_windows, H, n_items)."""
     y_true = np.zeros((n_windows, H, n_items), dtype=np.float32)
     for wi, lbl in enumerate(test_data.label):
-        # lbl["target"] shape: (target_dim, H)
         y_true[wi] = np.asarray(lbl["target"], dtype=np.float32).T
     return y_true

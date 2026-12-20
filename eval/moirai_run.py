@@ -1,9 +1,4 @@
-"""
-CLI driver: run Moirai zero-shot on one ISOMORPH release.
-
-Outputs (mirror Chronos runner naming):
-  results/{model_short}_{dataset}.csv          per-channel long-format metrics
-  results/{model_short}_{dataset}_summary.csv  cross-channel mean/median
+"""Run Moirai zero-shot on one rollout.
 """
 from __future__ import annotations
 
@@ -31,7 +26,8 @@ def run(out_dir: Path, model_id: str, results_dir: Path,
         L: int, H: int, stride: int,
         num_samples: int, batch_size: int, patch_size,
         max_windows: int | None = None,
-        label: str | None = None) -> None:
+        label: str | None = None,
+        save_samples: bool = False) -> None:
     print(f"=== {out_dir.name}  with {model_id} ===", file=sys.stderr)
     split = load_dataset(out_dir)
     if label is not None:
@@ -56,9 +52,16 @@ def run(out_dir: Path, model_id: str, results_dir: Path,
     )
 
     t0 = time.time()
-    y_pred = predict_rolling_origin(
-        predictor, test_data, n_windows, H, split.n_items,
-    )
+    if save_samples:
+        y_pred, y_samples = predict_rolling_origin(
+            predictor, test_data, n_windows, H, split.n_items,
+            return_samples=True,
+        )
+    else:
+        y_pred = predict_rolling_origin(
+            predictor, test_data, n_windows, H, split.n_items,
+        )
+        y_samples = None
     y_true = collect_y_true(test_data, n_windows, H, split.n_items)
     elapsed = time.time() - t0
     print(f"  inference done in {elapsed/60:.1f} min", file=sys.stderr)
@@ -74,18 +77,17 @@ def run(out_dir: Path, model_id: str, results_dir: Path,
     long_df.to_csv(out_long, index=False)
     print(f"  -> {out_long}", file=sys.stderr)
 
-    # Persist raw tensors for post-hoc slicing (e.g. stationary-vs-shock).
-    # Moirai's GluonTS test_data hides explicit window starts; reconstruct
-    # them from the (val_end, stride, n_windows) triple — the first
-    # forecast horizon begins at val_end and successive ones shift by stride.
     starts = [split.val_end + i * stride for i in range(n_windows)]
     out_npz = results_dir / f"{sn}_{split.label}_tensors.npz"
-    np.savez_compressed(
-        out_npz, y_pred=y_pred, y_true=y_true,
+    npz_data = dict(
+        y_pred=y_pred, y_true=y_true,
         window_starts=np.asarray(starts, dtype=np.int64),
         item_ids=np.asarray(split.item_ids),
         L=L, H=H, stride=stride, model=model_id, dataset=split.label,
     )
+    if y_samples is not None:
+        npz_data["y_pred_samples"] = y_samples
+    np.savez_compressed(out_npz, **npz_data)
     print(f"  -> {out_npz}", file=sys.stderr)
 
     summary = (long_df
@@ -115,7 +117,7 @@ def main():
     repo = Path(__file__).resolve().parents[1]
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=str(repo / "data"))
-    ap.add_argument("--dataset", default="output_item50")
+    ap.add_argument("--dataset", default="output_mixture/baseline/seed2025")
     ap.add_argument("--scenario_path", default=None,
                     help="Path to a scenario directory; "
                          "overrides --root/--dataset when set.")
@@ -136,6 +138,9 @@ def main():
                     help="'auto' or one of {8,16,32,64,128}")
     ap.add_argument("--max_windows", type=int, default=None,
                     help="cap for smoke testing")
+    ap.add_argument("--save_samples", action="store_true",
+                    help="also store the model's predictive sample paths in the "
+                         "tensor file (needed by uq/compute_uq_metrics.py)")
     args = ap.parse_args()
     if args.scenario_path is not None:
         out_dir = Path(args.scenario_path)
@@ -147,7 +152,8 @@ def main():
         num_samples=args.num_samples,
         batch_size=args.batch_size, patch_size=args.patch_size,
         max_windows=args.max_windows,
-        label=args.label)
+        label=args.label,
+        save_samples=args.save_samples)
 
 
 if __name__ == "__main__":

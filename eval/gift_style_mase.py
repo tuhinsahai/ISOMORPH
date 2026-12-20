@@ -1,30 +1,12 @@
-"""Compute GIFT-Eval-style aggregate MASE on the two ISOMORPH baseline
-releases for the four foundation models, so the values are directly
-comparable in scale to the GIFT-Eval leaderboard.
-
-Definition (matches GluonTS standard MASE + GIFT-Eval aggregation):
-  MASE_per_channel(model)   = MAE_model_per_channel  / D_seasonal
-  MASE_per_channel(SN)      = MAE_SN_per_channel     / D_seasonal
-  RelMASE_per_channel(M)    = MASE_model / MASE_SN  (= MAE_model / MAE_SN)
-  Aggregate                 = geometric_mean over channels
-
-  D_seasonal: per-channel mean abs lag-m first difference on the train
-              slice, with m=7 (weekly), the GluonTS default for daily
-              frequency.
-
-  SN baseline: at test window starting day t with horizon H=30,
-              prediction y_pred[t+h] = y[t+h-7] for h in [0, H).
-
-The MAE values for the four models per channel per horizon are read
-directly from the per-channel CSVs already produced by the foundation
-evaluation runs (no re-inference). Only Seasonal Naive is computed
-fresh.
+"""GIFT-Eval-style aggregate MASE on the baseline rollout.
 """
 from __future__ import annotations
 
 from pathlib import Path
 import numpy as np
 import pandas as pd
+
+from snaive import seasonal_denom, seasonal_naive_mae
 
 REPO = Path(__file__).resolve().parents[1]
 ROOT = REPO / "data"
@@ -35,23 +17,26 @@ H = 30
 STRIDE = 30
 SEASONAL_M = 7
 
-DATASETS = ["output_item50", "output_item200"]
+DATASETS = ["output_mixture/baseline/seed2025"]
 HORIZONS = [1, 7, 14, 30]
 
 MODELS = {
     "Chronos":    "chronos_t5_base_{ds}.csv",
     "Moirai":     "moirai_1_1_R_base_{ds}.csv",
     "TimesFM":    "timesfm_2_0_500m_pytorch_{ds}.csv",
-    "Lag-Llama":  "lag_llama_{ds}.csv",
 }
 
 
 def load_demand(ds_dir: Path) -> tuple[np.ndarray, list[str]]:
     item_ids = (ds_dir / "demand_signals_cols.txt").read_text().strip().split(",")
     item_to_col = {iid: j for j, iid in enumerate(item_ids)}
-    dr = pd.read_csv(ds_dir / "daily_records.csv",
-                     usecols=["day", "item", "demand"],
-                     dtype={"day": np.int32, "demand": np.int64})
+    if (ds_dir / "daily_records.csv").exists():
+        dr = pd.read_csv(ds_dir / "daily_records.csv",
+                         usecols=["day", "item", "demand"],
+                         dtype={"day": np.int32, "demand": np.int64})
+    else:
+        dr = pd.read_parquet(ds_dir / "daily_records.parquet",
+                             columns=["day", "item", "demand"])
     T = int(dr["day"].max() + 1)
     D = np.zeros((T, len(item_ids)), dtype=np.float32)
     D[dr["day"].to_numpy(),
@@ -60,38 +45,7 @@ def load_demand(ds_dir: Path) -> tuple[np.ndarray, list[str]]:
     return D, item_ids
 
 
-def seasonal_denom(D_train: np.ndarray, m: int) -> np.ndarray:
-    """Mean abs lag-m first difference per channel on the train slice."""
-    diff = np.abs(D_train[m:] - D_train[:-m])
-    den = diff.mean(axis=0).astype(np.float32)
-    return np.where(den > 0, den, 1.0)
-
-
-def seasonal_naive_mae(D: np.ndarray, train_end: int, val_end: int,
-                       L: int, H: int, stride: int, m: int) -> np.ndarray:
-    """Per-channel-per-horizon MAE of SN(m) under the rolling-origin protocol.
-
-    Returns shape (len(HORIZONS), C). Cumulative-mean over the first h
-    forecast days then averaged over windows.
-    """
-    T, C = D.shape
-    test_start = val_end
-    starts = list(range(test_start, T - H + 1, stride))
-    n_W = len(starts)
-    abs_err = np.zeros((n_W, H, C), dtype=np.float32)
-    for w, t in enumerate(starts):
-        for h in range(H):
-            true = D[t + h]
-            pred = D[t + h - m]
-            abs_err[w, h] = np.abs(true - pred)
-    mae_per_h = np.zeros((len(HORIZONS), C), dtype=np.float32)
-    for i, h in enumerate(HORIZONS):
-        mae_per_h[i] = abs_err[:, :h, :].mean(axis=(0, 1))
-    return mae_per_h, n_W
-
-
 def model_mae(csv_path: Path) -> dict[int, np.ndarray]:
-    """Load per-channel MAE at each horizon from a model CSV."""
     df = pd.read_csv(csv_path)
     out = {}
     for h in HORIZONS:
@@ -102,7 +56,6 @@ def model_mae(csv_path: Path) -> dict[int, np.ndarray]:
 
 
 def gift_aggregate(rel_per_channel: np.ndarray) -> float:
-    """Geometric mean across channels."""
     rel_per_channel = np.maximum(rel_per_channel, 1e-12)
     return float(np.exp(np.log(rel_per_channel).mean()))
 
@@ -123,13 +76,13 @@ def main():
               f"min={d_seasonal.min():.3f}  "
               f"mean={d_seasonal.mean():.3f}  max={d_seasonal.max():.3f}")
 
-        # Seasonal Naive baseline on rolling windows
         sn_mae, n_W = seasonal_naive_mae(D, train_end, val_end,
                                           L=L, H=H, stride=STRIDE,
-                                          m=SEASONAL_M)
+                                          m=SEASONAL_M,
+                                          horizons=HORIZONS)
         print(f"  windows: {n_W}; SN MAE @ h=30 (mean over channels): "
               f"{sn_mae[3].mean():.3f}")
-        sn_mase = sn_mae / d_seasonal[None, :]   # (4, C)
+        sn_mase = sn_mae / d_seasonal[None, :]
 
         for model_name, csv_template in MODELS.items():
             csv_name = csv_template.format(ds=ds)
@@ -142,7 +95,6 @@ def main():
                 model_mae_arr = mae_dict[h]
                 model_mase = model_mae_arr / d_seasonal
                 rel = model_mase / sn_mase[i]
-                # Cap absurd outliers to avoid inf in geom mean
                 rel = np.clip(rel, 1e-3, 1e3)
                 gift_mase = gift_aggregate(rel)
                 rows.append({
@@ -161,7 +113,6 @@ def main():
                             values="RelMASE_geom_over_channels")
     print(pivot.round(3).to_string())
 
-    # Headline aggregate (across horizons): geom mean over h
     print("\n=== Per-(dataset, model) aggregate over horizons "
           "(geom mean over h ∈ {1,7,14,30}) ===")
     agg = (pivot.apply(lambda r: np.exp(np.log(r).mean()), axis=1)
