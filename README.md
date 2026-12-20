@@ -2,9 +2,8 @@
 
 A digital twin of a multi-echelon logistics network, plus a zero-shot
 foundation-model evaluation pipeline. This repository accompanies the
-paper *ISOMORPH: A Supply Chain Digital Twin for Simulation, Dataset
-Generation, and Forecasting Benchmarks*:
-https://arxiv.org/pdf/2605.12768
+paper [ISOMORPH: A Supply Chain Digital Twin for Simulation, Dataset Generation, and Forecasting Benchmarks](https://arxiv.org/pdf/2605.12768),
+accepted to ICLR 2027.
 
 <a href="https://huggingface.co/spaces/HyeminGu/ISOMORPH-demo"><font color="red"><strong>Interactive simulation environment</strong></font> for stress-testing supply chains under demand shocks, disruptions, and cascading transport congestion</a>
 
