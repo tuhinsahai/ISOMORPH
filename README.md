@@ -16,7 +16,8 @@ accepted to ICLR 2027.
 **12/20/2026** — Released the code for the revised paper: new forecast targets
 and baselines, a new forward-UQ evaluation, calibration to real-world data, and
 multivariate forecasting. The datasets are now distributed as a separate data
-package (`ISOMORPH_data/`); see [*Data layout*](#data-layout).
+package (`ISOMORPH_data/`), hosted on Zenodo at [10.5281/zenodo.25464934](https://doi.org/10.5281/zenodo.25464934); see
+[*Data layout*](#data-layout).
 
 | Component | What changed | Where |
 |-----------|--------------|-------|
@@ -86,7 +87,8 @@ The release contains six components:
    (`eval/`) (§12).
 
 The released datasets are distributed as a separate data package
-(`ISOMORPH_data/`); see *Data layout* below for where to place it.
+(`ISOMORPH_data/`), hosted on Zenodo at [10.5281/zenodo.25464934](https://doi.org/10.5281/zenodo.25464934); see *Data layout*
+below for where to place it.
 
 ## Layout
 
@@ -133,7 +135,8 @@ ISOMORPH/
 ## Data layout
 
 The datasets are shipped separately from the code, as the `ISOMORPH_data/`
-package, which carries its own README. Every script expects it at `data/`
+package, which carries its own README. Download it from Zenodo,
+[10.5281/zenodo.25464934](https://doi.org/10.5281/zenodo.25464934). Every script expects it at `data/`
 in the root of this package, so place (or symlink) it there before running
 anything:
 
